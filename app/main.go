@@ -1,17 +1,12 @@
 package main
 
 import (
-	"fmt"
+	"bufio"
+	"io"
 	"net"
 	"os"
 
 	"go.uber.org/zap"
-)
-
-// Ensures gofmt doesn't remove the "net" and "os" imports in stage 1 (feel free to remove this!)
-var (
-	_ = net.Listen
-	_ = os.Exit
 )
 
 func makeLogger() *zap.SugaredLogger {
@@ -22,43 +17,63 @@ func makeLogger() *zap.SugaredLogger {
 	return logger.Sugar()
 }
 
-func main() {
-	logger := makeLogger()
+var logger = makeLogger()
 
+func main() {
 	// You can use print statements as follows for debugging, they'll be visible when running tests.
 	logger.Info("Logs from your program will appear here!")
 
-	l, err := net.Listen("tcp", "0.0.0.0:6379")
+	listener, err := net.Listen("tcp", "0.0.0.0:6379")
+	defer func() {
+		err := listener.Close()
+		if err != nil {
+			logger.Errorw("Error closing listener", "error", err)
+		}
+	}()
+
 	if err != nil {
 		logger.Error("Failed to bind to port 6379")
 		os.Exit(1)
 	}
 
-	conn, err := l.Accept()
-	if err != nil {
-		logger.Errorw("Error accepting connection", "error", err)
-		os.Exit(1)
+	for {
+		conn, err := listener.Accept()
+		if err != nil {
+			logger.Errorw("Error accepting connection", "error", err)
+			continue
+		}
+		go handleConnection(conn)
 	}
+}
+
+func handleConnection(conn net.Conn) {
+	defer func() {
+		err := conn.Close()
+		if err != nil {
+			logger.Errorw("Error closing connection", "error", err)
+		}
+	}()
 	logger.Infow("Accepted connection", "conn", conn)
 
-	logger.Infow("Starting loop", "addr", l.Addr())
+	reader := bufio.NewReader(conn)
+
 	for {
-		var data []byte
-		n, err := conn.Read(data)
+		message, err := reader.ReadString('\n')
 		if err != nil {
-			logger.Errorw("Error reading", "error", err)
-			os.Exit(1)
-		}
-		fmt.Println(n, string(data))
-
-		outputStr := "+PONG\r\n"
-		logger.Info("writing", outputStr)
-		n, err = conn.Write([]byte(outputStr))
-		if err != nil {
-			fmt.Println("Error writing: ", err.Error())
-			os.Exit(1)
+			if err != io.EOF {
+				logger.Errorw("Error reading", "error", err)
+			}
+			break
 		}
 
-		fmt.Println(n)
+		logger.Info("message", message)
+		if message == "PING\n" {
+			outputStr := "+PONG\r\n"
+			_, err = conn.Write([]byte(outputStr))
+			if err != nil {
+				logger.Errorw("Error writing", "error", err)
+				os.Exit(1)
+			}
+		}
 	}
 }
