@@ -65,15 +65,13 @@ func handleConnection(conn net.Conn) {
 			}
 			break
 		}
+		logger.Infow("recv", "message", message)
 
-		logger.Info("message", message)
-		if message == "PING\n" {
-			outputStr := "+PONG\r\n"
-			_, err = conn.Write([]byte(outputStr))
-			if err != nil {
-				logger.Errorw("Error writing", "error", err)
-				os.Exit(1)
-			}
+		outputStr := "+PONG\r\n"
+		_, err = conn.Write([]byte(outputStr))
+		if err != nil {
+			logger.Errorw("Error writing", "error", err)
+			break
 		}
 	}
 }
