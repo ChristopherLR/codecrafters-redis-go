@@ -177,7 +177,11 @@ func GetCmd(msg string, bl int) (RedisCommand, error) {
 	case "ping":
 		return &PingCmd{}, nil
 	case "echo":
-		return &EchoCmd{}, nil 
+		return &EchoCmd{}, nil
+	case "set":
+		return &SetKeyCmd{}, nil
+	case "get":
+		return &GetKeyCmd{}, nil
 	default:
 		return nil, fmt.Errorf("invalid cmd %s", msg)
 	}

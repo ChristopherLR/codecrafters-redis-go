@@ -12,6 +12,13 @@ type RedisCommand interface {
 	Execute(conn net.Conn) (int, error)
 }
 
+type NopCmd struct{}
+
+func (nc *NopCmd) reqArgs() int                       { return 0 }
+func (nc *NopCmd) String() string                     { return "nop" }
+func (nc *NopCmd) addArgs(args ...string)             {}
+func (nc *NopCmd) Execute(conn net.Conn) (int, error) { return 0, nil }
+
 type PingCmd struct{}
 
 func (pc *PingCmd) reqArgs() int           { return 0 }
@@ -40,9 +47,42 @@ func (ec *EchoCmd) Execute(conn net.Conn) (int, error) {
 	return conn.Write([]byte(outputStr))
 }
 
-type NopCmd struct{}
+var globalState = map[string]string{}
 
-func (nc *NopCmd) reqArgs() int                       { return 0 }
-func (nc *NopCmd) String() string                     { return "nop" }
-func (nc *NopCmd) addArgs(args ...string)             {}
-func (nc *NopCmd) Execute(conn net.Conn) (int, error) { return 0, nil }
+type SetKeyCmd struct {
+	key string
+	val string
+}
+
+func (sc *SetKeyCmd) reqArgs() int   { return 2 }
+func (sc *SetKeyCmd) String() string { return "set" }
+func (sc *SetKeyCmd) addArgs(args ...string) {
+	sc.key = args[0]
+	sc.val = args[1]
+}
+
+func (sc *SetKeyCmd) Execute(conn net.Conn) (int, error) {
+	globalState[sc.key] = sc.val
+	outputStr := "+OK\r\n"
+	return conn.Write([]byte(outputStr))
+}
+
+type GetKeyCmd struct {
+	key string
+}
+
+func (gc *GetKeyCmd) reqArgs() int   { return 1 }
+func (gc *GetKeyCmd) String() string { return "get" }
+func (gc *GetKeyCmd) addArgs(args ...string) {
+	gc.key = args[0]
+}
+
+func (gc *GetKeyCmd) Execute(conn net.Conn) (int, error) {
+	val, ok := globalState[gc.key]
+	if !ok {
+		return conn.Write([]byte("$-1\r\n"))
+	}
+	outputStr := "$" + strconv.Itoa(len(val)) + "\r\n"
+	outputStr += val + "\r\n"
+	return conn.Write([]byte(outputStr))
+}
