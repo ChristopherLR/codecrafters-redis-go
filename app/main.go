@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"io"
 	"net"
 	"os"
@@ -55,10 +54,10 @@ func handleConnection(conn net.Conn) {
 	}()
 	logger.Infow("Accepted connection", "conn", conn)
 
-	reader := bufio.NewReader(conn)
+	parser := NewRespParser(conn)
 
 	for {
-		message, err := reader.ReadString('\n')
+		cmd, err := parser.ReadInput()
 		if err != nil {
 			if err != io.EOF {
 				logger.Errorw("Error reading", "error", err)
@@ -66,14 +65,10 @@ func handleConnection(conn net.Conn) {
 			break
 		}
 
-		logger.Infow("recv", "message", message)
-		if message == "PING\r\n" {
-			outputStr := "+PONG\r\n"
-			_, err = conn.Write([]byte(outputStr))
-			if err != nil {
-				logger.Errorw("Error writing", "error", err)
-				break
-			}
+		n, err := cmd.Execute(conn)
+		if err != nil {
+			logger.Errorw("Error executing command", "command", cmd.String(), "error", err)
 		}
+		logger.Infow("Executed command", "command", cmd.String(), "n", n)
 	}
 }
