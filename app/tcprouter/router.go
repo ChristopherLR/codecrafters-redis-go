@@ -1,6 +1,7 @@
 package tcprouter
 
 import (
+	"fmt"
 	"io"
 	"net"
 
@@ -56,6 +57,13 @@ func (r *Router) ServeConnection(conn net.Conn) {
 		fn, ok := r.handlers[req.Command]
 		if !ok {
 			logger.Errorw("No matching handler", "command", req.Command)
+			// (error) ERR unknown command 'seasdft', with args beginning with: 'test' '2' 'nx'
+			errString := fmt.Sprintf("unknown command '%s', with args beginning with:", req.Command)
+			for _, arg := range req.Args {
+				errString += fmt.Sprintf(" '%s'", arg)
+			}
+
+			writer.SimpleError("ERR", errString)
 			continue
 		}
 
