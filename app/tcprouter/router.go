@@ -56,6 +56,7 @@ func (r *Router) ServeConnection(conn net.Conn) {
 		fn, ok := r.handlers[req.Command]
 		if !ok {
 			logger.Errorw("No matching handler", "command", req.Command)
+			continue
 		}
 
 		logger.Infow(req.Command, "req", req)
