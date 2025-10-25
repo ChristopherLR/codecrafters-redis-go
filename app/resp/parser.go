@@ -1,4 +1,4 @@
-package main
+package resp
 
 import (
 	"bufio"
@@ -23,7 +23,8 @@ import (
 // Big numbers      Simple     (
 // Bulk errors      Aggregate  !
 // Verbatim strings Aggregate  =
-// Maps             Aggregate  % Attributes       Aggregate  |
+// Maps             Aggregate  % 
+// Attributes       Aggregate  |
 // Sets             Aggregate  ~
 // Pushes           Aggregate  >
 type RespType int
@@ -58,26 +59,32 @@ func (typ RespType) GetCat() RespCat {
 
 // EXAMPLE:
 // *1\r\n$4\r\nPING\r\n
-type RespParser struct {
+type Parser struct {
 	conn   net.Conn
 	reader *bufio.Reader
 	logger *zap.SugaredLogger
 }
 
-func NewRespParser(conn net.Conn) *RespParser {
+func NewParser(conn net.Conn) *Parser {
 	logger, err := zap.NewDevelopment()
 	if err != nil {
 		panic("error setting up logger")
 	}
 
-	return &RespParser{
+	return &Parser{
 		conn:   conn,
 		reader: bufio.NewReader(conn),
 		logger: logger.Sugar(),
 	}
 }
 
-func (rp *RespParser) ReadInput() (RedisCommand, error) {
+type Request struct {
+	Command string
+	Args    []string
+	Conn    net.Conn
+}
+
+func (rp *Parser) ReadInput() (*Request, error) {
 	msg, err := rp.reader.ReadString('\n')
 	if err != nil {
 		return nil, err
@@ -90,7 +97,7 @@ func (rp *RespParser) ReadInput() (RedisCommand, error) {
 	typ := ReadType(msg)
 	if typ != Array {
 		if CheckPing(msg) {
-			return &PingCmd{}, nil
+			return &Request{Command: "ping"}, nil
 		}
 		return nil, fmt.Errorf("unknown command %s expecting array (*)", msg)
 	}
@@ -101,7 +108,7 @@ func (rp *RespParser) ReadInput() (RedisCommand, error) {
 	}
 
 	if arrayLen == 0 {
-		return &NopCmd{}, nil
+		return &Request{}, nil
 	}
 
 	// At this point we're expecting a bulk string ($)
@@ -115,13 +122,15 @@ func (rp *RespParser) ReadInput() (RedisCommand, error) {
 		return nil, err
 	}
 
-	cmd, err := GetCmd(msg, bl)
-	if err != nil {
-		return nil, err
+	if len(msg) <= 2 || len(msg)-2 != bl {
+		return nil, fmt.Errorf("invalid cmd %s", msg)
 	}
-	if cmd.reqArgs() != arrayLen-1 {
-		return nil, fmt.Errorf("wrong number of arguments for '%s' command", cmd)
+
+	if msg[len(msg)-2:] != "\r\n" {
+		return nil, fmt.Errorf("invalid cmd %s", msg)
 	}
+
+	cmd := strings.ToLower(msg[:bl])
 
 	args := []string{}
 	for range arrayLen - 1 {
@@ -136,12 +145,11 @@ func (rp *RespParser) ReadInput() (RedisCommand, error) {
 		}
 		args = append(args, str[:bl])
 	}
-	cmd.addArgs(args...)
 
-	return cmd, nil
+	return &Request{Command: cmd, Args: args, Conn: rp.conn}, nil
 }
 
-func (rp *RespParser) ReadBulkLen() (int, error) {
+func (rp *Parser) ReadBulkLen() (int, error) {
 	msg, err := rp.reader.ReadString('\n')
 	if err != nil {
 		return 0, err
@@ -162,29 +170,6 @@ func (rp *RespParser) ReadBulkLen() (int, error) {
 	}
 
 	return strLen, nil
-}
-
-func GetCmd(msg string, bl int) (RedisCommand, error) {
-	if len(msg) <= 2 || len(msg)-2 != bl {
-		return nil, fmt.Errorf("invalid cmd %s", msg)
-	}
-
-	if msg[len(msg)-2:] != "\r\n" {
-		return nil, fmt.Errorf("invalid cmd %s", msg)
-	}
-
-	switch strings.ToLower(msg[:bl]) {
-	case "ping":
-		return &PingCmd{}, nil
-	case "echo":
-		return &EchoCmd{}, nil
-	case "set":
-		return &SetKeyCmd{}, nil
-	case "get":
-		return &GetKeyCmd{}, nil
-	default:
-		return nil, fmt.Errorf("invalid cmd %s", msg)
-	}
 }
 
 func CheckPing(msg string) bool {
