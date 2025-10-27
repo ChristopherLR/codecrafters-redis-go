@@ -23,12 +23,14 @@ func (v *Value) isExpired() bool {
 }
 
 type Service struct {
-	values map[string]Value
+	values   map[string]Value
+	listVals map[string]*[]string
 }
 
 func NewCommandService() *Service {
 	return &Service{
 		values: make(map[string]Value),
+		listVals: make(map[string]*[]string),
 	}
 }
 
@@ -60,6 +62,17 @@ func argLenIsOneOf(w *resp.Writer, r *resp.Request, expected ...int) bool {
 
 	if !isOneOf {
 		logger.Warnw("not enough args", "req", r, "len", argLen, "expected", expected)
+		w.SimpleError("ERR", fmt.Sprintf("wrong number of arguments for '%s' command", r.Command))
+		return false
+	}
+
+	return true
+}
+
+
+func argLenLessThan(w *resp.Writer, r *resp.Request, expected int) bool {
+	if len(r.Args) < expected {
+		logger.Warnw("not enough args", "req", r)
 		w.SimpleError("ERR", fmt.Sprintf("wrong number of arguments for '%s' command", r.Command))
 		return false
 	}

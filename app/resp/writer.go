@@ -67,3 +67,11 @@ func (w *Writer) SimpleError(prefix, msg string) {
 		logger.Errorw("Error writing simple error", "error", err)
 	}
 }
+
+func (w *Writer) Integer(v int) {
+	outputStr := ":" + strconv.Itoa(v) + "\r\n"
+	_, err := w.conn.Write([]byte(outputStr))
+	if err != nil {
+		logger.Errorw("Error writing simple error", "error", err)
+	}
+}

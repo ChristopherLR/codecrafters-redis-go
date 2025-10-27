@@ -11,9 +11,8 @@ import (
 
 var logger = utils.MakeLogger()
 
-func main() {
-	logger.Info("Logs from your program will appear here!")
 
+func main() {
 	service := command.NewCommandService()
 	router := tcprouter.NewRouter()
 
@@ -21,6 +20,7 @@ func main() {
 	router.Handle("echo", service.HandleEchoCommand)
 	router.Handle("set", service.HandleSetCommand)
 	router.Handle("get", service.HandleGetCommand)
+	router.Handle("rpush", service.HandleRPushCommand)
 
 	listener, err := net.Listen("tcp", "0.0.0.0:6379")
 	defer func() {
