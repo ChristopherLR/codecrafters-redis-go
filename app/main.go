@@ -21,6 +21,7 @@ func main() {
 	router.Handle("set", service.HandleSetCommand)
 	router.Handle("get", service.HandleGetCommand)
 	router.Handle("rpush", service.HandleRPushCommand)
+	router.Handle("lrange", service.HandleLRangeCommand)
 
 	listener, err := net.Listen("tcp", "0.0.0.0:6379")
 	defer func() {

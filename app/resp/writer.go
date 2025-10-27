@@ -36,42 +36,43 @@ func NewWriter(conn net.Conn) *Writer {
 	}
 }
 
-func (w *Writer) SimpleString(msg string) {
-	outputStr := "+" + msg + "\r\n"
-	_, err := w.conn.Write([]byte(outputStr))
+func (w *Writer) Write(msg string) {
+	_, err := w.conn.Write([]byte(msg))
 	if err != nil {
 		logger.Errorw("Error writing simple string", "error", err)
 	}
 }
 
+func (w *Writer) SimpleString(msg string) {
+	outputStr := "+" + msg + "\r\n"
+	w.Write(outputStr)
+}
+
 func (w *Writer) BulkString(msg string) {
 	outputStr := "$" + strconv.Itoa(len(msg)) + "\r\n"
 	outputStr += msg + "\r\n"
-	_, err := w.conn.Write([]byte(outputStr))
-	if err != nil {
-		logger.Errorw("Error writing bulk string", "error", err)
-	}
+	w.Write(outputStr)
 }
 
 func (w *Writer) NullBulk() {
-	_, err := w.conn.Write([]byte("$-1\r\n"))
-	if err != nil {
-		logger.Errorw("Error writing null bulk", "error", err)
-	}
+	w.Write("$-1\r\n")
 }
 
 func (w *Writer) SimpleError(prefix, msg string) {
 	outputStr := "-" + prefix + " " + msg + "\r\n"
-	_, err := w.conn.Write([]byte(outputStr))
-	if err != nil {
-		logger.Errorw("Error writing simple error", "error", err)
-	}
+	w.Write(outputStr)
 }
 
 func (w *Writer) Integer(v int) {
 	outputStr := ":" + strconv.Itoa(v) + "\r\n"
-	_, err := w.conn.Write([]byte(outputStr))
-	if err != nil {
-		logger.Errorw("Error writing simple error", "error", err)
+	w.Write(outputStr)
+}
+
+func (w *Writer) Array(args... string) {
+	outputStr := "*" + strconv.Itoa(len(args)) + "\r\n"
+	for _, val := range args {
+		outputStr += "$" + strconv.Itoa(len(val)) + "\r\n"
+		outputStr += val + "\r\n"
 	}
+	w.Write(outputStr)
 }
